@@ -45,6 +45,12 @@ typedef struct qtmesh_rip_vertex_shadow {
 #define QTMESH_RIP_SHADOW_W_VALID   (1u << 1)
 #define QTMESH_RIP_SHADOW_TAG_VALID (1u << 2)
 
+/* Size of the core-side GTE record ring. Part of the ABI: vertex shadows
+ * reference ring indices (gte_record ∈ [0, QTMESH_RIP_GTE_RING_ENTRIES)),
+ * and hosts derive a record's ring slot as seq % QTMESH_RIP_GTE_RING_ENTRIES.
+ * Changing the ring size bumps QTMESH_RIP_ABI_VERSION. */
+#define QTMESH_RIP_GTE_RING_ENTRIES (1u << 16)
+
 /* One RTPS/RTPT vertex transform observed inside the GTE (issue #814).
  * Fixed-point conventions match the raw GTE register file: rt entries are
  * s16 4.12 (4096 == 1.0) sign-extended to s32, tr is s32, ofx/ofy are 16.16,

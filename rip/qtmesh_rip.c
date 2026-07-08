@@ -41,8 +41,7 @@ static uint32_t s_frame = 0;
 /* GTE record ring (#814)                                              */
 /* ------------------------------------------------------------------ */
 
-#define QTMESH_RIP_GTE_RING_BITS 16u
-#define QTMESH_RIP_GTE_RING_SIZE (1u << QTMESH_RIP_GTE_RING_BITS)
+#define QTMESH_RIP_GTE_RING_SIZE QTMESH_RIP_GTE_RING_ENTRIES
 #define QTMESH_RIP_GTE_RING_MASK (QTMESH_RIP_GTE_RING_SIZE - 1u)
 
 static qtmesh_rip_gte_record s_gte_ring[QTMESH_RIP_GTE_RING_SIZE];
