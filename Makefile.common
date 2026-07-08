@@ -298,6 +298,10 @@ SOURCES_C +=   $(CORE_DIR)/pgxp/pgxp_cpu.c \
                $(CORE_DIR)/pgxp/pgxp_mem.c \
                $(CORE_DIR)/pgxp/pgxp_value.c
 
+ifeq ($(HAVE_QTMESH_RIP), 1)
+SOURCES_C += $(CORE_DIR)/rip/qtmesh_rip.c
+endif
+
 ifeq ($(HAVE_CHD), 1)
    ifneq ($(SYSTEM_LIBCHDR), 1)
       SOURCES_C += $(LIBCHDR_SOURCES_C)

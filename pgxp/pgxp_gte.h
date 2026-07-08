@@ -44,6 +44,11 @@ void PGXP_InitGTE();
 // Transforms
 void	PGXP_pushSXYZ2f(float _x, float _y, float _z, uint32_t _v);
 void	PGXP_pushSXYZ2s(int64_t _x, int64_t _y, int64_t _z, uint32_t v);
+#ifdef HAVE_QTMESH_RIP
+/* QtMesh rip (#814): tag the SXY2 shadow just pushed with a GTE record
+ * ring index + 1 so provenance travels with the value to the GPU. */
+void	PGXP_SetRipTagSXY2(uint32_t tag);
+#endif
 
 void	PGXP_RTPS(uint32_t _n, uint32_t _v);
 

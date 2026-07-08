@@ -182,6 +182,7 @@ void ValidateAndCopyMem16(PGXP_value* dest, uint32_t addr, uint32_t value, int s
 		dest->hFlags = 0;
 		dest->value = value;
 		dest->compFlags[1] = VALID;	/* iCB: High word is valid, just 0 */
+		PGXP_RIP_TAG_DROP(dest);	/* halfword extraction is a mutation */
 		return;
 	}
 
@@ -240,5 +241,6 @@ void WriteMem16(PGXP_value* src, uint32_t addr)
 
 		/*dest->valid = dest->valid && src->valid; */
 		dest->gFlags |= src->gFlags;				/* inherit flags from both values (?) */
+		PGXP_RIP_TAG_DROP(dest);				/* halfword splice is a mutation */
 	}
 }

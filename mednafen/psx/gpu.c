@@ -47,6 +47,9 @@
 #include "../../rhi/tt_trace.h"
 
 #include "../pgxp/pgxp_main.h"
+#ifdef HAVE_QTMESH_RIP
+#include "../../rip/qtmesh_rip.h"
+#endif
 #include "../pgxp/pgxp_gpu.h"
 #include "../pgxp/pgxp_mem.h"
 
@@ -1483,6 +1486,19 @@ static void ProcessFIFO(uint32_t in_count)
          PGXP_WriteCB(PGXP_ReadFIFO(GPU_BlitterFIFO.read_pos), i);
       CB[i] = FastFIFO_Read(&GPU_BlitterFIFO);
    }
+
+#ifdef HAVE_QTMESH_RIP
+   /* QtMesh rip (#815): deliver the executed command words together with
+    * their per-vertex PGXP shadows. Both CPU-direct GP0 writes and DMA
+    * transfers drain through this one dispatch point (GPU_WriteCB ->
+    * ProcessFIFO), so this hook sees the complete submission stream in
+    * order. Quad second-fragments are re-assembled inside the rip layer. */
+   if (qtmesh_rip_armed())
+      qtmesh_rip_on_gp0_words(CB, command_len,
+                              read_fifo && GPU.InCmd == INCMD_QUAD,
+                              read_fifo && GPU.InCmd == INCMD_PLINE,
+                              cc);
+#endif
 
    if (!read_fifo)
    {

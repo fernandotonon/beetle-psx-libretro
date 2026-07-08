@@ -17,6 +17,11 @@
 #define MEDNAFEN_CORE_NAME "Beetle PSX"
 #define MEDNAFEN_CORE_VERSION MEDNAFEN_CORE_SETVERSION
 #endif
+#ifdef HAVE_QTMESH_RIP
+/* QtMesh rip fork: make the core self-identifying in frontend logs. */
+#undef MEDNAFEN_CORE_NAME
+#define MEDNAFEN_CORE_NAME "Beetle PSX (QtMesh rip)"
+#endif
 #define MEDNAFEN_CORE_EXTENSIONS "exe|cue|toc|ccd|m3u|pbp|chd|bin|img|iso"
 #define MEDNAFEN_CORE_GEOMETRY_BASE_W 320
 #define MEDNAFEN_CORE_GEOMETRY_BASE_H 240

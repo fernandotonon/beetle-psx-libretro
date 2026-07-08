@@ -85,6 +85,7 @@ void PGXP_pushSXYZ2f(float _x, float _y, float _z, uint32_t _v)
 	SXY2.value	= _v;
 	SXY2.flags	= VALID_ALL;
 	SXY2.count	= uCount++;
+	PGXP_RIP_TAG_DROP(&SXY2);	/* fresh push; the rip GTE hook re-tags it (#814) */
 
 	/* cache value in GPU plugin */
 	temp.word = _v;
@@ -106,6 +107,16 @@ void PGXP_pushSXYZ2s(int64_t _x, int64_t _y, int64_t _z, uint32_t v)
 
 	PGXP_pushSXYZ2f(fx, fy, fz, v);
 }
+
+#ifdef HAVE_QTMESH_RIP
+/* Attach a rip provenance tag (GTE record ring index + 1) to the SXY2 shadow
+ * just pushed by PGXP_pushSXYZ2f. The tag then rides the PGXP value through
+ * MFC2/SWC2/CPU moves to the GPU command buffer (#814). */
+void PGXP_SetRipTagSXY2(uint32_t tag)
+{
+	SXY2.rip_tag = tag;
+}
+#endif
 
 #define VX(n) (psxRegs.CP2D.p[ n << 1 ].sw.l)
 #define VY(n) (psxRegs.CP2D.p[ n << 1 ].sw.h)

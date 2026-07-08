@@ -17,6 +17,7 @@
 #include "libretro_cbs.h"
 #include "beetle_psx_globals.h"
 #include "libretro_options.h"
+#include "rip/qtmesh_rip.h"
 #include "input.h"
 #include "osd_message.h"
 
@@ -2745,7 +2746,7 @@ static void InitCommon(const bool EmulateMemcards, const bool WantPIOMem)
          break;
    }
 
-   PGXP_SetModes(psx_pgxp_mode | psx_pgxp_vertex_caching | psx_pgxp_texture_correction | psx_pgxp_nclip);
+   PGXP_SetModes(qtmesh_rip_adjust_pgxp_modes(psx_pgxp_mode | psx_pgxp_vertex_caching | psx_pgxp_texture_correction | psx_pgxp_nclip));
 
    CD_TrayOpen        = true;
    CD_SelectedDisc    = -1;
@@ -3982,6 +3983,8 @@ void retro_reset(void)
 
    currently_interlaced    = true;
    interlace_setting_dirty = true;
+
+   qtmesh_rip_reset();
 }
 
 bool retro_load_game_special(unsigned game_type, const struct retro_game_info *info, size_t num_info)
@@ -5486,6 +5489,8 @@ bool retro_load_game(const struct retro_game_info *info)
       environ_cb(RETRO_ENVIRONMENT_SET_MEMORY_MAPS, &mmap);
    }
 
+   qtmesh_rip_reset();
+
    return ret;
 }
 
@@ -5621,7 +5626,7 @@ void retro_run(void)
       GPU_set_visible_scanlines(MDFN_GetSettingI(content_is_pal ? "psx.slstartp" : "psx.slstart"),
                                 MDFN_GetSettingI(content_is_pal ? "psx.slendp" : "psx.slend"));
 
-      PGXP_SetModes(psx_pgxp_mode | psx_pgxp_vertex_caching | psx_pgxp_texture_correction | psx_pgxp_nclip);
+      PGXP_SetModes(qtmesh_rip_adjust_pgxp_modes(psx_pgxp_mode | psx_pgxp_vertex_caching | psx_pgxp_texture_correction | psx_pgxp_nclip));
 
       // Reload memory cards if they were changed
       if (use_mednafen_memcard0_method &&
@@ -5982,6 +5987,10 @@ void retro_run(void)
    /* LED interface */
    if (led_state_cb)
       retro_led_interface();
+
+   /* QtMesh rip (#813): flush this frame's GTE records and signal frame end
+    * to the registered host (no-op when disarmed / unregistered). */
+   qtmesh_rip_frame_end();
 }
 
 void retro_get_system_info(struct retro_system_info *info)

@@ -96,6 +96,16 @@ ifeq ($(SET_HAVE_HW), 1)
    TARGET_NAME := mednafen_psx_hw
 endif
 
+# QtMeshEditor rip-instrumented build (qtmesh-rip branch). Renames the
+# artifact so it can never be confused with a stock core; all rip changes
+# compile behind HAVE_QTMESH_RIP.
+OSX_EXPORT_LIST := libretro.osx.def
+ifeq ($(HAVE_QTMESH_RIP), 1)
+   TARGET_NAME := beetle_psx_qtmesh
+   FLAGS += -DHAVE_QTMESH_RIP
+   OSX_EXPORT_LIST := libretro.qtmesh.osx.def
+endif
+
 ifneq ($(LIGHTREC_DEBUG), 0)
    DEBUG = 1
    FLAGS += -DLIGHTREC_DEBUG
@@ -148,7 +158,7 @@ endif
 else ifeq ($(platform), osx)
    TARGET  := $(TARGET_NAME)_libretro.dylib
    fpic    := -fPIC
-   SHARED  := -dynamiclib -Wl,-exported_symbols_list,libretro.osx.def
+   SHARED  := -dynamiclib -Wl,-exported_symbols_list,$(OSX_EXPORT_LIST)
    LDFLAGS += $(PTHREAD_FLAGS)
    ifeq ($(arch),ppc)
       ENDIANNESS_DEFINES := -DMSB_FIRST

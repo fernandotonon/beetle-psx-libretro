@@ -14,6 +14,7 @@ void SetValue(PGXP_value *pV, uint32_t psxV)
 	pV->z = 0.f;
 	pV->flags = VALID_01;
 	pV->value = psx.d;
+	PGXP_RIP_TAG_DROP(pV); /* rebuilt from a raw PSX value — provenance gone */
 }
 
 void MakeValid(PGXP_value *pV, uint32_t psxV)
@@ -27,6 +28,7 @@ void MakeValid(PGXP_value *pV, uint32_t psxV)
 		pV->z = 0.f;
 		pV->flags |= VALID_01;
 		pV->value = psx.d;
+		PGXP_RIP_TAG_DROP(pV); /* rebuilt from a raw PSX value — provenance gone */
 	}
 }
 

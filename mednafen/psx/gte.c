@@ -29,6 +29,10 @@
 #include "../pgxp/pgxp_main.h"
 #include "gte.h"
 
+#ifdef HAVE_QTMESH_RIP
+#include "../../rip/qtmesh_rip.h"
+#endif
+
 extern bool psx_gte_overclock;
 
 /* Notes:
@@ -1242,6 +1246,51 @@ static INLINE void check_mac_overflow(int64_t value)
       FLAGS |= 1 << 16;
 }
 
+#ifdef HAVE_QTMESH_RIP
+/* Which V register (0-2) the in-flight RTPS/RTPT perspective transform
+ * consumed. TransformXY has no vector-index parameter and gte.c runs
+ * single-threaded inside retro_run, so a file-scope latch is safe. */
+static uint32_t qtmesh_rip_current_vec;
+
+/* QtMesh rip (#814): record the full transform context of one RTPS/RTPT
+ * vertex — the pristine object-space input, the exact rotation matrix /
+ * translation / projection constants, and the precise outputs — then tag
+ * the SXY2 PGXP shadow just pushed so provenance rides to the GPU. */
+static void QTMESH_RIP_RecordRTP(float precise_x, float precise_y, float precise_z)
+{
+   qtmesh_rip_gte_record rec;
+   const uint32_t vec = qtmesh_rip_current_vec;
+   uint32_t idx;
+
+   rec.vx = Vectors(vec, 0);
+   rec.vy = Vectors(vec, 1);
+   rec.vz = Vectors(vec, 2);
+   rec.pad0 = 0;
+   /* Rotation matrix R11..R33: five CR words holding packed s16 4.12 pairs. */
+   rec.rt[0] = (int16_t)CR[0];
+   rec.rt[1] = (int16_t)(CR[0] >> 16);
+   rec.rt[2] = (int16_t)CR[1];
+   rec.rt[3] = (int16_t)(CR[1] >> 16);
+   rec.rt[4] = (int16_t)CR[2];
+   rec.rt[5] = (int16_t)(CR[2] >> 16);
+   rec.rt[6] = (int16_t)CR[3];
+   rec.rt[7] = (int16_t)(CR[3] >> 16);
+   rec.rt[8] = (int16_t)CR[4];
+   rec.tr[0] = (int32_t)CR[5];
+   rec.tr[1] = (int32_t)CR[6];
+   rec.tr[2] = (int32_t)CR[7];
+   rec.ofx = OFX;
+   rec.ofy = OFY;
+   rec.h = H;
+   rec.sx = precise_x;
+   rec.sy = precise_y;
+   rec.sz = precise_z;
+
+   idx = qtmesh_rip_record_gte(&rec);
+   PGXP_SetRipTagSXY2(idx + 1u);
+}
+#endif /* HAVE_QTMESH_RIP */
+
 static INLINE void TransformXY(int64_t h_div_sz, float precise_h_div_sz, float precise_z)
 {
 
@@ -1307,6 +1356,11 @@ static INLINE void TransformXY(int64_t h_div_sz, float precise_h_div_sz, float p
       precise_y = float_max(-0x400, float_min(precise_y, 0x3ff));
 
       PGXP_pushSXYZ2f(precise_x, precise_y, precise_z, value);
+
+#ifdef HAVE_QTMESH_RIP
+      if (qtmesh_rip_armed())
+         QTMESH_RIP_RecordRTP(precise_x, precise_y, precise_z);
+#endif
    }
 }
 
@@ -1324,6 +1378,9 @@ static int32_t RTPS(uint32_t instr)
  float precise_h_div_sz;
  DECODE_FIELDS;
 
+#ifdef HAVE_QTMESH_RIP
+ qtmesh_rip_current_vec = 0;
+#endif
  MultiplyMatrixByVector_PT(Matrices_Rot, 0, CRVectors_T, sf, lm);
  h_div_sz = Divide(H, Z_FIFO(3));
 
@@ -1347,6 +1404,9 @@ static int32_t RTPT(uint32_t instr)
   float precise_z;
   float precise_h_div_sz;
 
+#ifdef HAVE_QTMESH_RIP
+  qtmesh_rip_current_vec = (uint32_t)i;
+#endif
   MultiplyMatrixByVector_PT(Matrices_Rot, i, CRVectors_T, sf, lm);
   h_div_sz = Divide(H, Z_FIFO(3));
 

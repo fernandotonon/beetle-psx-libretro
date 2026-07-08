@@ -93,6 +93,8 @@ void PGXP_CPU_ADDI(uint32_t instr, uint32_t rtVal, uint32_t rsVal)
 
 	Validate(&CPU_reg[rs(instr)], rsVal);
 	ret = CPU_reg[rs(instr)];
+	if (imm(instr) != 0)
+		PGXP_RIP_TAG_DROP(&ret);	/* addiu rt,rs,0 is a pure move; anything else mutates */
 	tempImm.d = imm(instr);
 	tempImm.sd = (int32_t)(int16_t)tempImm.w.l;	/* sign extend low 16 -> 32 */
 
@@ -125,6 +127,7 @@ void PGXP_CPU_ANDI(uint32_t instr, uint32_t rtVal, uint32_t rsVal)
 
 	Validate(&CPU_reg[rs(instr)], rsVal);
 	ret = CPU_reg[rs(instr)];
+	PGXP_RIP_TAG_DROP(&ret);
 
 	vRt.d = rtVal;
 
@@ -159,6 +162,8 @@ void PGXP_CPU_ORI(uint32_t instr, uint32_t rtVal, uint32_t rsVal)
 
 	Validate(&CPU_reg[rs(instr)], rsVal);
 	ret = CPU_reg[rs(instr)];
+	if (imm(instr) != 0)
+		PGXP_RIP_TAG_DROP(&ret);	/* imm==0 is a pure move */
 
 	vRt.d = rtVal;
 
@@ -185,6 +190,8 @@ void PGXP_CPU_XORI(uint32_t instr, uint32_t rtVal, uint32_t rsVal)
 
 	Validate(&CPU_reg[rs(instr)], rsVal);
 	ret = CPU_reg[rs(instr)];
+	if (imm(instr) != 0)
+		PGXP_RIP_TAG_DROP(&ret);	/* imm==0 is a pure move */
 
 	vRt.d = rtVal;
 
@@ -211,6 +218,7 @@ void PGXP_CPU_SLTI(uint32_t instr, uint32_t rtVal, uint32_t rsVal)
 
 	Validate(&CPU_reg[rs(instr)], rsVal);
 	ret = CPU_reg[rs(instr)];
+	PGXP_RIP_TAG_DROP(&ret);
 
 	tempImm.w.h = imm(instr);
 	ret.y		= 0.f;
@@ -229,6 +237,7 @@ void PGXP_CPU_SLTIU(uint32_t instr, uint32_t rtVal, uint32_t rsVal)
 
 	Validate(&CPU_reg[rs(instr)], rsVal);
 	ret = CPU_reg[rs(instr)];
+	PGXP_RIP_TAG_DROP(&ret);
 
 	tempImm.w.h	= imm(instr);
 	ret.y		= 0.f;
@@ -273,6 +282,8 @@ void PGXP_CPU_ADD(uint32_t instr, uint32_t rdVal, uint32_t rsVal, uint32_t rtVal
 	}
 
 	ret = CPU_reg[rs(instr)];
+	if (rtVal != 0)
+		PGXP_RIP_TAG_DROP(&ret);	/* add/sub with a zero operand is a pure move */
 
 	ret.x = f16Unsign(ret.x);
 	ret.x += f16Unsign(CPU_reg[rt(instr)].x);
@@ -320,6 +331,8 @@ void PGXP_CPU_SUB(uint32_t instr, uint32_t rdVal, uint32_t rsVal, uint32_t rtVal
 	}
 
 	ret = CPU_reg[rs(instr)];
+	if (rtVal != 0)
+		PGXP_RIP_TAG_DROP(&ret);	/* add/sub with a zero operand is a pure move */
 
 	ret.x = f16Unsign(ret.x);
 	ret.x -= f16Unsign(CPU_reg[rt(instr)].x);
@@ -370,6 +383,15 @@ void PGXP_CPU_AND(uint32_t instr, uint32_t rdVal, uint32_t rsVal, uint32_t rtVal
 
 	/*	CPU_reg[rd(instr)].valid = CPU_reg[rs(instr)].valid && CPU_reg[rt(instr)].valid; */
 	ret.flags = VALID_01;
+
+	/* rip provenance: a bitwise result is a pure move only when it equals one
+	 * source word exactly (or rd,rs,zero / and rd,rs,0xffffffff idioms). */
+	if (vald.d == vals.d)
+		ret.rip_tag = CPU_reg[rs(instr)].rip_tag;
+	else if (vald.d == valt.d)
+		ret.rip_tag = CPU_reg[rt(instr)].rip_tag;
+	else
+		ret.rip_tag = 0;
 
 	if (vald.w.l == 0)
 	{
@@ -473,6 +495,7 @@ void PGXP_CPU_SLT(uint32_t instr, uint32_t rdVal, uint32_t rsVal, uint32_t rtVal
 	}
 
 	ret = CPU_reg[rs(instr)];
+	PGXP_RIP_TAG_DROP(&ret);
 	ret.y = 0.f;
 	ret.compFlags[1] = VALID;
 
@@ -497,6 +520,7 @@ void PGXP_CPU_SLTU(uint32_t instr, uint32_t rdVal, uint32_t rsVal, uint32_t rtVa
 	}
 
 	ret = CPU_reg[rs(instr)];
+	PGXP_RIP_TAG_DROP(&ret);
 	ret.y = 0.f;
 	ret.compFlags[1] = VALID;
 
@@ -527,6 +551,8 @@ void PGXP_CPU_MULT(uint32_t instr, uint32_t hiVal, uint32_t loVal, uint32_t rsVa
 	}
 
 	CPU_Lo = CPU_Hi = CPU_reg[rs(instr)];
+	PGXP_RIP_TAG_DROP(&CPU_Lo);
+	PGXP_RIP_TAG_DROP(&CPU_Hi);
 
 	CPU_Lo.halfFlags[0] = CPU_Hi.halfFlags[0] = (CPU_reg[rs(instr)].halfFlags[0] & CPU_reg[rt(instr)].halfFlags[0]);
 
@@ -573,6 +599,8 @@ void PGXP_CPU_MULTU(uint32_t instr, uint32_t hiVal, uint32_t loVal, uint32_t rsV
 	}
 
 	CPU_Lo = CPU_Hi = CPU_reg[rs(instr)];
+	PGXP_RIP_TAG_DROP(&CPU_Lo);
+	PGXP_RIP_TAG_DROP(&CPU_Hi);
 
 	CPU_Lo.halfFlags[0] = CPU_Hi.halfFlags[0] = (CPU_reg[rs(instr)].halfFlags[0] & CPU_reg[rt(instr)].halfFlags[0]);
 
@@ -619,6 +647,8 @@ void PGXP_CPU_DIV(uint32_t instr, uint32_t hiVal, uint32_t loVal, uint32_t rsVal
 	}
 
 	CPU_Lo = CPU_Hi = CPU_reg[rs(instr)];
+	PGXP_RIP_TAG_DROP(&CPU_Lo);
+	PGXP_RIP_TAG_DROP(&CPU_Hi);
 
 	CPU_Lo.halfFlags[0] = CPU_Hi.halfFlags[0] = (CPU_reg[rs(instr)].halfFlags[0] & CPU_reg[rt(instr)].halfFlags[0]);
 
@@ -654,6 +684,8 @@ void PGXP_CPU_DIVU(uint32_t instr, uint32_t hiVal, uint32_t loVal, uint32_t rsVa
 	}
 
 	CPU_Lo = CPU_Hi = CPU_reg[rs(instr)];
+	PGXP_RIP_TAG_DROP(&CPU_Lo);
+	PGXP_RIP_TAG_DROP(&CPU_Hi);
 
 	CPU_Lo.halfFlags[0] = CPU_Hi.halfFlags[0] = (CPU_reg[rs(instr)].halfFlags[0] & CPU_reg[rt(instr)].halfFlags[0]);
 
@@ -690,6 +722,7 @@ void PGXP_CPU_SLL(uint32_t instr, uint32_t rdVal, uint32_t rtVal)
 	Validate(&CPU_reg[rt(instr)], rtVal);
 	
 	ret = CPU_reg[rt(instr)];
+	PGXP_RIP_TAG_DROP(&ret);	/* shifted/spliced halfwords are a mutation */
 
 	/* TODO: Shift flags */
 #if 1 
@@ -789,6 +822,7 @@ void PGXP_CPU_SRL(uint32_t instr, uint32_t rdVal, uint32_t rtVal)
 	Validate(&CPU_reg[rt(instr)], rtVal);
 
 	ret = CPU_reg[rt(instr)];
+	PGXP_RIP_TAG_DROP(&ret);	/* shifted/spliced halfwords are a mutation */
 
 #if 0
 	x = f16Unsign(CPU_reg[rt(instr)].x);
@@ -889,6 +923,7 @@ void PGXP_CPU_SRA(uint32_t instr, uint32_t rdVal, uint32_t rtVal)
 
 	Validate(&CPU_reg[rt(instr)], rtVal);
 	ret = CPU_reg[rt(instr)];
+	PGXP_RIP_TAG_DROP(&ret);	/* shifted/spliced halfwords are a mutation */
 
 #if 0
 	x = f16Unsign(CPU_reg[rt(instr)].x);
@@ -996,6 +1031,7 @@ void PGXP_CPU_SLLV(uint32_t instr, uint32_t rdVal, uint32_t rtVal, uint32_t rsVa
 	Validate(&CPU_reg[rs(instr)], rsVal);
 
 	ret = CPU_reg[rt(instr)];
+	PGXP_RIP_TAG_DROP(&ret);	/* shifted/spliced halfwords are a mutation */
 
 #if 1
 	x = f16Unsign(CPU_reg[rt(instr)].x);
@@ -1094,6 +1130,7 @@ void PGXP_CPU_SRLV(uint32_t instr, uint32_t rdVal, uint32_t rtVal, uint32_t rsVa
 	Validate(&CPU_reg[rs(instr)], rsVal);
 
 	ret = CPU_reg[rt(instr)];
+	PGXP_RIP_TAG_DROP(&ret);	/* shifted/spliced halfwords are a mutation */
 
 #if 0
 	x = f16Unsign(CPU_reg[rt(instr)].x);
@@ -1198,6 +1235,7 @@ void PGXP_CPU_SRAV(uint32_t instr, uint32_t rdVal, uint32_t rtVal, uint32_t rsVa
 	Validate(&CPU_reg[rs(instr)], rsVal);
 
 	ret = CPU_reg[rt(instr)];
+	PGXP_RIP_TAG_DROP(&ret);	/* shifted/spliced halfwords are a mutation */
 #if 0
 	x = f16Unsign(CPU_reg[rt(instr)].x);
 	y = f16Unsign(CPU_reg[rt(instr)].y);
